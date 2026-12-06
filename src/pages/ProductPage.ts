@@ -17,17 +17,30 @@ export class ProductPage {
     this.cartQuantity = page.getByTestId('cart-quantity');
   }
 
-  toast(text: string): Locator {
-    return this.page.getByRole('alert').filter({ hasText: text }).first();
+  async goto(productId: string) {
+    await this.page.goto(`/product/${productId}`);
+    await expect(this.name).toBeVisible();
   }
 
+  /**
+   * The confirmation toast disappears after a few seconds, so it is not a reliable signal.
+   * Wait for the API to confirm instead, then for the cart badge to update.
+   */
   async addToCartAndConfirm() {
+    const saved = this.page.waitForResponse(
+      (r) => /\/carts\/[^/]+$/.test(r.url()) && r.request().method() === 'POST',
+    );
+    await expect(this.addToCart, 'product went out of stock on the shared demo').toBeEnabled();
     await this.addToCart.click();
-    await expect(this.toast('Product added to shopping cart.')).toBeVisible();
+    expect((await saved).status()).toBe(200);
+    await expect(this.cartQuantity).not.toHaveText('');
   }
 
   async addToFavoritesAndConfirm() {
+    const saved = this.page.waitForResponse(
+      (r) => r.url().endsWith('/favorites') && r.request().method() === 'POST',
+    );
     await this.addToFavorites.click();
-    await expect(this.toast('Product added to your favorites list.')).toBeVisible();
+    expect((await saved).status()).toBe(201);
   }
 }

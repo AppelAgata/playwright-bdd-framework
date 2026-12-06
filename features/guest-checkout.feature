@@ -4,6 +4,6 @@ Feature: Guest checkout
   So that I don't have to register to buy one tool
 
   Scenario: Visitor buys a product as a guest
-    Given a visitor has "Combination Pliers" in the cart
+    Given a visitor has a product that is in stock in the cart
     When I check out as a guest paying with "Cash on Delivery"
     Then I see the order confirmation with an invoice number

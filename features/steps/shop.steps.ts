@@ -7,7 +7,8 @@ import { FavoritesPage } from '../../src/pages/FavoritesPage';
 import { HomePage } from '../../src/pages/HomePage';
 import { InvoicesPage } from '../../src/pages/InvoicesPage';
 import { ProductPage } from '../../src/pages/ProductPage';
-import { Given, Then, When } from './fixtures';
+import type { ToolshopApi } from '../../src/api/ToolshopApi';
+import { Given, test, Then, When } from './fixtures';
 
 async function openProduct(page: Page, name: string): Promise<ProductPage> {
   const home = new HomePage(page);
@@ -65,19 +66,31 @@ Then('{string} is listed in my favorites', async ({ customerPage }, name: string
 
 // --- ordering ---
 
-async function addToCart(page: Page, name: string) {
-  const product = await openProduct(page, name);
+/** Puts a random in-stock product into the cart of the given browser session. */
+async function addProductInStockToCart(
+  page: Page,
+  api: ToolshopApi,
+  state: { productName?: string; productIsEcoFriendly?: boolean },
+) {
+  const picked = await api.randomProductInStock();
+  test.info().annotations.push({ type: 'product', description: `${picked.name} (${picked.id})` });
+  const product = new ProductPage(page);
+  await product.goto(picked.id);
+  // Eco-friendly products show an "ECO" badge inside the name element.
+  await expect(product.name).toContainText(picked.name);
   await product.addToCartAndConfirm();
   await expect(product.cartQuantity).toHaveText('1');
+  state.productName = picked.name;
+  state.productIsEcoFriendly = picked.is_eco_friendly;
 }
 
-Given('I have {string} in my cart', async ({ customerPage, state }, name: string) => {
-  await addToCart(customerPage, name);
+Given('I have a product that is in stock in my cart', async ({ customerPage, api, state }) => {
+  await addProductInStockToCart(customerPage, api, state);
   state.shopperPage = customerPage;
 });
 
-Given('a visitor has {string} in the cart', async ({ page, state }, name: string) => {
-  await addToCart(page, name);
+Given('a visitor has a product that is in stock in the cart', async ({ page, api, state }) => {
+  await addProductInStockToCart(page, api, state);
   state.shopperPage = page;
 });
 
@@ -103,33 +116,35 @@ Then('I see the order confirmation with an invoice number', async ({ state }) =>
 
 // --- cart ---
 
-When('I change the quantity of {string} to {int}', async ({ page }, name: string, quantity: number) => {
+When('I change the quantity of that product to {int}', async ({ page, state }, quantity: number) => {
   const checkout = new CheckoutPage(page);
   await checkout.goto();
-  await checkout.setQuantity(name, quantity);
+  await checkout.setQuantity(pickedProduct(state.productName), quantity);
 });
 
-Then('the line total of {string} is {int} times its unit price', async ({ page }, name: string, times: number) => {
-  const line = new CheckoutPage(page).line(name);
+Then('the line total of that product is {int} times its unit price', async ({ page, state }, times: number) => {
+  const line = new CheckoutPage(page).line(pickedProduct(state.productName));
   const unit = money(await line.unitPrice.innerText());
   await expect(line.linePrice).toHaveText(`$${(unit * times).toFixed(2)}`);
 });
 
-Then('the cart total equals the sum of the line totals', async ({ page }) => {
+Then('the cart total equals the sum of the line totals minus the eco discount', async ({ page, state }) => {
   const checkout = new CheckoutPage(page);
   const lineTotals = (await checkout.lines.getByTestId('line-price').allInnerTexts()).map(money);
   const sum = lineTotals.reduce((a, b) => a + b, 0);
-  await expect(checkout.cartTotal).toHaveText(`$${sum.toFixed(2)}`);
+  // Business rule: a cart with only eco-friendly products gets 5% off (not shown as a separate line, see BUG-003).
+  const expected = state.productIsEcoFriendly ? sum * 0.95 : sum;
+  await expect(checkout.cartTotal).toHaveText(`$${expected.toFixed(2)}`);
 });
 
 Then('the cart badge shows {int} items', async ({ page }, count: number) => {
   await expect(new ProductPage(page).cartQuantity).toHaveText(String(count));
 });
 
-When('I remove {string} from the cart', async ({ page }, name: string) => {
+When('I remove that product from the cart', async ({ page, state }) => {
   const checkout = new CheckoutPage(page);
   await checkout.goto();
-  await checkout.remove(name);
+  await checkout.remove(pickedProduct(state.productName));
 });
 
 Then('the cart is empty', async ({ page }) => {
@@ -162,6 +177,11 @@ When('I filter the products by the category {string}', async ({ page }, category
   await new HomePage(page).filterByCategory(category);
 });
 
+function pickedProduct(name: string | undefined): string {
+  if (!name) throw new Error('No product was put in the cart in this scenario');
+  return name;
+}
+
 function shopper(page: Page | undefined): Page {
   if (!page) throw new Error('Nobody has put anything in a cart in this scenario');
   return page;
@@ -176,9 +196,9 @@ Then('the order is listed in my invoices', async ({ customerPage, state }) => {
 When('the admin changes the status of my order to {string}', async ({ adminPage, state }, status: string) => {
   const orders = new AdminOrdersPage(adminPage);
   await orders.goto();
-  await orders.search(requireInvoice(state.invoiceNumber));
-  await orders.openFirstResult();
-  await expect(orders.invoiceNumber).toHaveValue(requireInvoice(state.invoiceNumber));
+  const invoiceNumber = requireInvoice(state.invoiceNumber);
+  await orders.search(invoiceNumber);
+  await orders.open(invoiceNumber);
   await orders.changeStatus(status);
 });
 

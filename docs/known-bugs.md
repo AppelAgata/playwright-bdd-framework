@@ -35,6 +35,22 @@ Found in the public demo at https://practicesoftwaretesting.com (Angular UI v2.5
 `TypeError: Cannot read properties of undefined (reading 'id') at addReply`.
 The reply form is interactive before the component has the message object.
 
+## BUG-003 — Cart total includes an eco discount that is never shown
+
+| | |
+|---|---|
+| Severity | Low (pricing transparency; the amount itself is correct) |
+| Area | UI — cart (`/checkout`, step 1) |
+| Covered by | `features/cart.feature` (checks the discounted total), `tests/api/orders.spec.ts` (eco discount rule) |
+
+**Steps**
+1. Put only eco-friendly products (with the "ECO" badge) in the cart, e.g. one Wood Saw at $12.18.
+2. Open the cart.
+
+**Expected:** a separate "Eco discount −5%" line, so the total matches what the customer sees.
+**Actual:** the only line says $12.18 but **Total** says $11.57. Nothing explains the difference.
+The API invoice does report it (`eco_discount_percentage: 5`, `eco_discount_amount`).
+
 ## Observation — API returns 200 instead of 403/404 for someone else's message
 
 `GET /messages/{id}` with another customer's token returns `200` and an empty body.

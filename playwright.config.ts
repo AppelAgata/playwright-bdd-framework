@@ -26,12 +26,19 @@ export default defineConfig({
   },
   projects: [
     {
+      name: 'setup',
+      testDir: 'tests/setup',
+      testMatch: /.*\.setup\.ts/,
+    },
+    {
       name: 'api',
       testDir: 'tests/api',
+      dependencies: ['setup'],
     },
     {
       name: 'ui',
       testDir: bddTestDir,
+      dependencies: ['setup'],
       use: { ...devices['Desktop Chrome'] },
     },
   ],

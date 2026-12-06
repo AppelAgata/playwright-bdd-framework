@@ -28,6 +28,10 @@ export const InvoiceResponse = z.object({
 });
 
 export const InvoiceWithStatus = InvoiceResponse.extend({
+  subtotal: z.number().nonnegative(),
+  eco_discount_percentage: z.number().nullable(),
+  eco_discount_amount: z.number().nonnegative(),
+  additional_discount_amount: z.number().nonnegative(),
   status: z.enum(['AWAITING_FULFILLMENT', 'ON_HOLD', 'AWAITING_SHIPMENT', 'SHIPPED', 'COMPLETED']),
   invoicelines: z.array(
     z.object({
@@ -38,7 +42,14 @@ export const InvoiceWithStatus = InvoiceResponse.extend({
   ),
 });
 
-export const InvoiceList = z.object({ data: z.array(InvoiceWithStatus) });
+/** The list endpoint returns a lighter invoice (no discount breakdown, no lines). */
+export const InvoiceList = z.object({
+  data: z.array(
+    InvoiceResponse.extend({
+      status: InvoiceWithStatus.shape.status,
+    }),
+  ),
+});
 
 export const Product = z.object({
   id: z.string(),

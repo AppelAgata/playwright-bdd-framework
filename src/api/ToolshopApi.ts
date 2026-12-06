@@ -13,6 +13,14 @@ import {
 
 type Body = Record<string, unknown>;
 
+export type ProductInStock = { id: string; name: string; price: number; is_eco_friendly: boolean };
+
+/** Products the shop allows only once per cart (tested separately in tests/api/orders.spec.ts). */
+export const LIMITED_TO_ONE_PER_CART = ['Thor Hammer'];
+
+const RETRYABLE_STATUSES = [429, 502, 503, 504];
+const MAX_ATTEMPTS = 3;
+
 /**
  * Thin client for the Toolshop REST API.
  * Raw methods return the APIResponse (for negative tests);
@@ -36,18 +44,39 @@ export class ToolshopApi {
   }
 
   get(path: string) {
-    return this.request.get(path, { headers: this.headers() });
+    return this.send('get', path);
   }
   post(path: string, data?: Body) {
-    return this.request.post(path, { headers: this.headers(), data });
+    return this.send('post', path, data);
   }
   put(path: string, data?: Body) {
-    return this.request.put(path, { headers: this.headers(), data });
+    return this.send('put', path, data);
+  }
+
+  /**
+   * The demo is a shared public service: connections sometimes drop and the server can be busy.
+   * Network errors (ECONNRESET) are retried by Playwright itself (`maxRetries`);
+   * "try again later" statuses are retried here with a short backoff.
+   * Real answers (2xx, 4xx) are never retried, so negative tests still see them.
+   */
+  private async send(method: 'get' | 'post' | 'put', path: string, data?: Body): Promise<APIResponse> {
+    for (let attempt = 1; ; attempt++) {
+      const res = await this.request[method](path, { headers: this.headers(), data, maxRetries: 2 });
+      if (!RETRYABLE_STATUSES.includes(res.status()) || attempt === MAX_ATTEMPTS) return res;
+      await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
+    }
   }
 
   // --- users ---
   async register(user: NewUser) {
-    return parse(await this.post('/users/register', user), 201, UserResponse);
+    const res = await this.post('/users/register', user);
+    if (res.status() === 409) {
+      // Test users have unique emails, so 409 means a dropped connection was retried
+      // after the account had already been created. Confirm it by signing in.
+      const { access_token } = await this.login(user.email, user.password);
+      return this.as(access_token).me();
+    }
+    return parse(res, 201, UserResponse);
   }
   async login(email: string, password: string) {
     return parse(await this.post('/users/login', { email, password }), 200, LoginResponse);
@@ -67,20 +96,33 @@ export class ToolshopApi {
   }
 
   // --- orders ---
-  async firstProductInStock(): Promise<string> {
-    const res = await this.get('/products?page=1');
-    expect(res.status()).toBe(200);
-    const { data } = (await res.json()) as { data: { id: string; in_stock: boolean; is_rental: boolean }[] };
-    const product = data.find((p) => p.in_stock && !p.is_rental);
-    if (!product) throw new Error('No product in stock on the first page');
-    return product.id;
+  /**
+   * A random product that can be bought right now.
+   * Stock on the shared demo changes as people (and these tests) place orders, so tests never
+   * depend on one specific product; picking at random also spreads orders across the catalogue.
+   */
+  async randomProductInStock(filter: { ecoFriendly?: boolean } = {}): Promise<ProductInStock> {
+    const inStock: ProductInStock[] = [];
+    for (const page of [1, 2, 3, 4, 5, 6]) {
+      const res = await this.get(`/products?page=${page}`);
+      expect(res.status()).toBe(200);
+      const { data } = (await res.json()) as { data: (ProductInStock & { in_stock: boolean; is_rental: boolean })[] };
+      inStock.push(
+        ...data
+          .filter((p) => p.in_stock && !p.is_rental && !LIMITED_TO_ONE_PER_CART.includes(p.name))
+          .filter((p) => filter.ecoFriendly === undefined || p.is_eco_friendly === filter.ecoFriendly)
+          .map(({ id, name, price, is_eco_friendly }) => ({ id, name, price, is_eco_friendly })),
+      );
+    }
+    if (inStock.length === 0) throw new Error(`No product in stock matching ${JSON.stringify(filter)}`);
+    return inStock[Math.floor(Math.random() * inStock.length)];
   }
   async createCartWith(productId: string, quantity = 1): Promise<string> {
     const cart = await this.post('/carts');
     expect(cart.status()).toBe(201);
     const { id } = (await cart.json()) as { id: string };
     const add = await this.post(`/carts/${id}`, { product_id: productId, quantity });
-    expect(add.status()).toBe(200);
+    expect(add.status(), `add ${quantity} × ${productId} to cart: ${await add.text()}`).toBe(200);
     return id;
   }
   async placeOrder(cartId: string) {

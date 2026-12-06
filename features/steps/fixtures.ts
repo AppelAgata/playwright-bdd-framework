@@ -6,6 +6,9 @@ import { test as appTest } from '../../src/fixtures';
 type ScenarioState = {
   messageId?: string;
   invoiceNumber?: string;
+  /** Product picked for this scenario (random, in stock). */
+  productName?: string;
+  productIsEcoFriendly?: boolean;
   /** Browser session of whoever is shopping: a signed-in customer or an anonymous visitor. */
   shopperPage?: Page;
 };

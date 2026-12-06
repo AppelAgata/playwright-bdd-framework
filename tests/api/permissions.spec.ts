@@ -17,7 +17,7 @@ test.describe('Data isolation between customers', () => {
   });
 
   test('another customer cannot read my invoice', async ({ api, customer }) => {
-    const cartId = await customer.api.createCartWith(await api.firstProductInStock());
+    const cartId = await customer.api.createCartWith((await api.randomProductInStock()).id);
     const invoice = await customer.api.placeOrder(cartId);
 
     const other = buildUser();
@@ -31,7 +31,7 @@ test.describe('Data isolation between customers', () => {
 
 test.describe('Order status permissions', () => {
   test('admin can change the status of an order', async ({ api, customer, adminApi }) => {
-    const cartId = await customer.api.createCartWith(await api.firstProductInStock());
+    const cartId = await customer.api.createCartWith((await api.randomProductInStock()).id);
     const invoice = await customer.api.placeOrder(cartId);
 
     const res = await adminApi.setInvoiceStatus(invoice.id, 'SHIPPED');
@@ -48,7 +48,7 @@ test.describe('Order status permissions', () => {
     });
     test.fail(true, 'Known bug BUG-001 — remove test.fail() once the API returns 403');
 
-    const cartId = await customer.api.createCartWith(await api.firstProductInStock());
+    const cartId = await customer.api.createCartWith((await api.randomProductInStock()).id);
     const invoice = await customer.api.placeOrder(cartId);
 
     const res = await customer.api.setInvoiceStatus(invoice.id, 'COMPLETED');

@@ -18,22 +18,32 @@ export class AdminOrdersPage {
     this.invoiceNumber = page.getByTestId('invoice-number');
   }
 
+  /**
+   * Waits for the initial order list. Searching before it arrives is a race:
+   * the late initial list would overwrite the search results (seen in a stress run).
+   */
   async goto() {
+    const initialList = this.page.waitForResponse(
+      (r) => /\/invoices\?page=/.test(r.url()) && r.request().method() === 'GET',
+    );
     await this.page.goto('/admin/orders');
-    await expect(this.searchInput).toBeVisible();
+    expect((await initialList).status()).toBe(200);
+    await expect(this.rows.first()).toBeVisible();
   }
 
   async search(invoiceNumber: string) {
     const done = this.page.waitForResponse((r) => r.url().includes('/invoices/search'));
     await this.searchInput.fill(invoiceNumber);
     await this.searchSubmit.click();
-    await done;
+    expect((await done).status()).toBe(200);
     await expect(this.rows).toHaveCount(1);
+    await expect(this.rows).toContainText(invoiceNumber);
   }
 
-  async openFirstResult() {
-    await this.rows.first().locator('[data-test^="order-edit-"]').click();
-    await expect(this.status).toBeVisible();
+  /** Opens the order by its number, never by position in the list. */
+  async open(invoiceNumber: string) {
+    await this.rows.filter({ hasText: invoiceNumber }).locator('[data-test^="order-edit-"]').click();
+    await expect(this.invoiceNumber).toHaveValue(invoiceNumber);
   }
 
   async changeStatus(status: string) {

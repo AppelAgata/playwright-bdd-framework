@@ -7,7 +7,7 @@ Feature: Ordering
     Given I am a registered customer
 
   Scenario: Customer buys a product and the admin ships the order
-    Given I have "Combination Pliers" in my cart
+    Given I have a product that is in stock in my cart
     When I check out paying with "Cash on Delivery"
     Then I see the order confirmation with an invoice number
     And the order is listed in my invoices
