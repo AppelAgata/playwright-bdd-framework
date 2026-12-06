@@ -19,8 +19,11 @@ What it shows:
 | Sign in | valid login, wrong password | token, wrong password, no token, **account lock after 3 failed attempts** |
 | Registration | | new customer, duplicate email (409) |
 | Search | Scenario Outline for several terms, no results | |
+| Sorting & filters | Scenario Outline: name A–Z / Z–A, price low–high / high–low; category filter | |
+| Cart | change quantity (line total, cart total, badge), remove product | |
 | Favorites | add a product, see it in the account | |
 | Ordering | **cart → checkout → invoice; admin ships the order in a second session** | total = price × quantity, initial status, address validation, no token |
+| Guest checkout | order without an account, address filled by postcode lookup | guest order (`user_id` is null) |
 | Support messages | **customer ↔ admin replies in two sessions** | |
 | Permissions | | customers can't read each other's messages or invoices, admin-only user list, order status (BUG-001) |
 
