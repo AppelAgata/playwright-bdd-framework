@@ -1,7 +1,15 @@
 import { expect, type APIRequestContext, type APIResponse } from '@playwright/test';
 import type { z } from 'zod';
 import { VALID_ADDRESS, type NewUser } from '../data/factories';
-import { InvoiceResponse, LoginResponse, MessageResponse, UserResponse } from './schemas';
+import {
+  InvoiceList,
+  InvoiceResponse,
+  InvoiceWithStatus,
+  LoginResponse,
+  MessageResponse,
+  Product,
+  UserResponse,
+} from './schemas';
 
 type Body = Record<string, unknown>;
 
@@ -88,6 +96,19 @@ export class ToolshopApi {
       cart_id: cartId,
     });
     return parse(res, 201, InvoiceResponse);
+  }
+  async getInvoice(invoiceId: string) {
+    return parse(await this.get(`/invoices/${invoiceId}`), 200, InvoiceWithStatus);
+  }
+  /** Finds an invoice by its number in the signed-in customer's own invoices. */
+  async findInvoice(invoiceNumber: string) {
+    const { data } = await parse(await this.get('/invoices?page=1'), 200, InvoiceList);
+    const invoice = data.find((i) => i.invoice_number === invoiceNumber);
+    if (!invoice) throw new Error(`Invoice ${invoiceNumber} not found among the customer's invoices`);
+    return invoice;
+  }
+  async getProduct(productId: string) {
+    return parse(await this.get(`/products/${productId}`), 200, Product);
   }
   setInvoiceStatus(invoiceId: string, status: string, statusMessage = 'Updated by automated test') {
     return this.put(`/invoices/${invoiceId}/status`, { status, status_message: statusMessage });

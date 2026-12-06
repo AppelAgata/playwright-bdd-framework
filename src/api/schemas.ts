@@ -27,5 +27,24 @@ export const InvoiceResponse = z.object({
   total: z.number().nonnegative(),
 });
 
+export const InvoiceWithStatus = InvoiceResponse.extend({
+  status: z.enum(['AWAITING_FULFILLMENT', 'ON_HOLD', 'AWAITING_SHIPMENT', 'SHIPPED', 'COMPLETED']),
+  invoicelines: z.array(
+    z.object({
+      product_id: z.string(),
+      quantity: z.number().int().positive(),
+      unit_price: z.number().nonnegative(),
+    }),
+  ),
+});
+
+export const InvoiceList = z.object({ data: z.array(InvoiceWithStatus) });
+
+export const Product = z.object({
+  id: z.string(),
+  name: z.string(),
+  price: z.number().positive(),
+});
+
 export type Message = z.infer<typeof MessageResponse>;
 export type Invoice = z.infer<typeof InvoiceResponse>;

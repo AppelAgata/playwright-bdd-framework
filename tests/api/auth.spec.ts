@@ -32,6 +32,17 @@ test.describe('Auth API', () => {
     expect(res.status()).toBe(401);
   });
 
+  test('locks the account after 3 failed logins, even for the correct password', async ({ api, customer }) => {
+    const { email, password } = customer.user;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const res = await api.post('/users/login', { email, password: `Wrong!Passw0rd${attempt}` });
+      expect(res.status(), `failed attempt ${attempt}`).toBe(401);
+    }
+    const locked = await api.post('/users/login', { email, password });
+    expect(locked.status()).toBe(423);
+    expect(await locked.json()).toEqual({ error: expect.stringMatching(/Account locked/) });
+  });
+
   test('a customer cannot list all users (admin only)', async ({ customer }) => {
     const res = await customer.api.get('/users');
     expect([401, 403]).toContain(res.status());

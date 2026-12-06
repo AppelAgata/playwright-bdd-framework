@@ -12,6 +12,18 @@ What it shows:
 - **Real bugs found and tracked:** see [docs/known-bugs.md](docs/known-bugs.md). A known bug is pinned with `test.fail()`, so the suite tells us when it gets fixed.
 - **CI:** GitHub Actions on every push and PR, plus a nightly run against the live demo, sharded, with a merged HTML report.
 
+## Test coverage
+
+| Area | UI (BDD) | API |
+|---|---|---|
+| Sign in | valid login, wrong password | token, wrong password, no token, **account lock after 3 failed attempts** |
+| Registration | | new customer, duplicate email (409) |
+| Search | Scenario Outline for several terms, no results | |
+| Favorites | add a product, see it in the account | |
+| Ordering | **cart → checkout → invoice; admin ships the order in a second session** | total = price × quantity, initial status, address validation, no token |
+| Support messages | **customer ↔ admin replies in two sessions** | |
+| Permissions | | customers can't read each other's messages or invoices, admin-only user list, order status (BUG-001) |
+
 ## Stack
 
 Playwright Test · TypeScript · playwright-bdd · zod · GitHub Actions

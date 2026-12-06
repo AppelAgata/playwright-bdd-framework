@@ -5,6 +5,7 @@ import { test as appTest } from '../../src/fixtures';
 /** Data shared between the steps of one scenario. */
 type ScenarioState = {
   messageId?: string;
+  invoiceNumber?: string;
 };
 
 // Same fixtures as the API tests (src/fixtures.ts), plus BDD support and per-scenario state.
