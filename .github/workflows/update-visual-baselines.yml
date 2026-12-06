@@ -1,0 +1,31 @@
+name: Update visual baselines
+
+# Run manually after an intended UI change. Renders the screenshots on Linux
+# (the same OS as the test runs) and commits them to the branch it was started on.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/e2e/visual.spec.ts --project=e2e --update-snapshots=all
+      - name: Commit baselines
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tests/e2e/*-snapshots
+          git diff --cached --quiet && echo "No baseline changes" && exit 0
+          git commit -m "Update visual baselines"
+          git push

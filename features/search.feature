@@ -6,6 +6,7 @@ Feature: Product search
   Background:
     Given I am on the shop home page
 
+  @smoke
   Scenario Outline: Search shows only products matching "<term>"
     When I search for "<term>"
     Then I see at least one product

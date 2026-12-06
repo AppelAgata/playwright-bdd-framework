@@ -14,7 +14,10 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   timeout: 60_000,
-  expect: { timeout: 10_000 },
+  expect: {
+    timeout: 10_000,
+    toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled' },
+  },
   reporter: process.env.CI
     ? [['blob'], ['github'], ['junit', { outputFile: 'test-results/junit.xml' }]]
     : [['html', { open: 'never' }], ['list']],
@@ -38,6 +41,35 @@ export default defineConfig({
     {
       name: 'ui',
       testDir: bddTestDir,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'] },
+    },
+    // Smoke scenarios on other engines and a phone viewport.
+    {
+      name: 'ui-firefox',
+      testDir: bddTestDir,
+      grep: /@smoke/,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Firefox'] },
+    },
+    {
+      name: 'ui-webkit',
+      testDir: bddTestDir,
+      grep: /@smoke/,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Safari'] },
+    },
+    {
+      name: 'ui-mobile',
+      testDir: bddTestDir,
+      grep: /@smoke/,
+      dependencies: ['setup'],
+      use: { ...devices['Pixel 7'] },
+    },
+    // Non-BDD browser checks: network mocking, accessibility, visual regression.
+    {
+      name: 'e2e',
+      testDir: 'tests/e2e',
       dependencies: ['setup'],
       use: { ...devices['Desktop Chrome'] },
     },

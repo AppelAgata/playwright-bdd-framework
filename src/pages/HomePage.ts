@@ -9,6 +9,8 @@ export class HomePage {
   readonly productNames: Locator;
   readonly productPrices: Locator;
   readonly noResults: Locator;
+  /** On narrow screens search, sorting and filters are collapsed behind this button. */
+  readonly filtersToggle: Locator;
 
   constructor(readonly page: Page) {
     this.searchInput = page.getByTestId('search-query');
@@ -17,6 +19,7 @@ export class HomePage {
     this.productNames = page.getByTestId('product-name');
     this.productPrices = page.getByTestId('product-price');
     this.noResults = page.getByTestId('no-results');
+    this.filtersToggle = page.locator('button').and(page.getByTestId('filters'));
   }
 
   async goto() {
@@ -24,9 +27,18 @@ export class HomePage {
     await expect(this.productNames.first()).toBeVisible();
   }
 
+  /** Expands the filter panel on mobile; does nothing on desktop where it is always shown. */
+  async showFilters() {
+    if ((await this.filtersToggle.isVisible()) && !(await this.searchInput.isVisible())) {
+      await this.filtersToggle.click();
+    }
+    await expect(this.searchInput).toBeVisible();
+  }
+
   async search(term: string) {
-    const done = this.page.waitForResponse((r) => r.url().includes('/products/search'));
+    await this.showFilters();
     await this.searchInput.fill(term);
+    const done = this.page.waitForResponse((r) => r.url().includes('/products/search'));
     await this.searchSubmit.click();
     await done;
   }
@@ -39,6 +51,7 @@ export class HomePage {
   }
 
   async sortBy(label: string) {
+    await this.showFilters();
     const option = await this.sort.locator('option', { hasText: label }).getAttribute('value');
     const done = this.productsLoaded(`"sort":"${option}"`);
     await this.sort.selectOption({ label });
@@ -46,6 +59,7 @@ export class HomePage {
   }
 
   async filterByCategory(name: string) {
+    await this.showFilters();
     const done = this.productsLoaded('by_category');
     await this.page.getByRole('checkbox', { name, exact: true }).check();
     await done;

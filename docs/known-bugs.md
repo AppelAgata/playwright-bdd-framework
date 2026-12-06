@@ -51,6 +51,27 @@ The reply form is interactive before the component has the message object.
 **Actual:** the only line says $12.18 but **Total** says $11.57. Nothing explains the difference.
 The API invoice does report it (`eco_discount_percentage: 5`, `eco_discount_amount`).
 
+## BUG-004 — Product list error leaves an empty page with no message
+
+| | |
+|---|---|
+| Severity | Medium (user is left without feedback or a way to retry) |
+| Area | UI — catalogue (`/`) |
+| Covered by | `tests/e2e/network-mocking.spec.ts` › "tells the user when the product list cannot be loaded" (marked `test.fail`) |
+
+**Steps**
+1. Make the product list request fail with `500` (reproduced by mocking the response in Playwright).
+2. Open the home page.
+
+**Expected:** an error message, ideally with a "Try again" action.
+**Actual:** the filters render, the product area stays empty, no message is shown. A visitor can't tell
+an outage from an empty shop.
+
+## Observation — empty cart shows no message
+
+Opening `/checkout` with an empty cart shows only the step indicator (Cart → Sign in → Billing Address → Payment),
+with no "Your cart is empty" text and no link back to the shop.
+
 ## Observation — API returns 200 instead of 403/404 for someone else's message
 
 `GET /messages/{id}` with another customer's token returns `200` and an empty body.

@@ -3,6 +3,7 @@ Feature: Sign in
   I want to sign in to the shop
   So that I can manage my orders and messages
 
+  @smoke
   Scenario: Customer signs in with valid credentials
     Given I am a registered customer
     When I sign in with my email and password

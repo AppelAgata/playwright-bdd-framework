@@ -16,7 +16,7 @@ jobs:
   test:
     name: tests (shard ${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -28,7 +28,7 @@ jobs:
           node-version: lts/*
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run typecheck
       - run: npx bddgen
       - run: npx playwright test --shard=${{ matrix.shard }}
@@ -57,9 +57,36 @@ jobs:
           path: all-blob-reports
           pattern: blob-report-*
           merge-multiple: true
-      - run: npx playwright merge-reports --reporter html ./all-blob-reports
+      - name: Merge into HTML and JSON reports
+        run: npx playwright merge-reports --reporter html,json ./all-blob-reports
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results.json
+      - name: Job summary with flaky and failed tests
+        run: node scripts/test-summary.mjs results.json
       - uses: actions/upload-artifact@v7
         with:
           name: html-report
           path: playwright-report
           retention-days: 14
+      - name: Prepare report for GitHub Pages
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: playwright-report
+
+  # Publishes the latest report from main at https://<user>.github.io/<repo>/
+  # Requires Settings → Pages → Source: "GitHub Actions".
+  pages:
+    name: publish report
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    needs: report
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
