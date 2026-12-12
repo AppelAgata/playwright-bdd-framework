@@ -4,3 +4,7 @@ node_modules/
 test-results/
 playwright-report/
 blob-report/
+
+# Visual baselines are rendered on Linux in CI only
+**/*-snapshots/*-win32.png
+**/*-snapshots/*-darwin.png

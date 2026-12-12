@@ -56,7 +56,8 @@ test.describe('Visual regression', () => {
     });
     await page.goto('/');
     const card = page.locator('a.card').filter({ hasText: 'Visual Test Pliers' });
-    await expect(card.locator('img')).toHaveJSProperty('complete', true);
+    // `complete` is also true for a broken image, so wait until it has really been decoded.
+    await expect.poll(() => card.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     await expect(card).toHaveScreenshot(snapshotName(testInfo.title));
   });
 });
