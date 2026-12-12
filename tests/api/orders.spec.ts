@@ -1,5 +1,6 @@
 import { uniqueId, VALID_ADDRESS } from '../../src/data/factories';
 import { expect, test } from '../../src/fixtures';
+import { ONE_CENT } from '../../src/utils/money';
 
 test.describe('Orders API', () => {
   test('a new order starts as AWAITING_FULFILLMENT and its total = subtotal − discounts', async ({ api, customer }) => {
@@ -15,10 +16,9 @@ test.describe('Orders API', () => {
       expect.objectContaining({ product_id: product.id, quantity, unit_price: product.price }),
     ]);
     expect(invoice.subtotal).toBeCloseTo(product.price * quantity, 2);
-    expect(invoice.total).toBeCloseTo(
-      invoice.subtotal - invoice.eco_discount_amount - invoice.additional_discount_amount,
-      2,
-    );
+    // Within a cent: the shop rounds the discount and the total separately (BUG-005).
+    const expectedTotal = invoice.subtotal - invoice.eco_discount_amount - invoice.additional_discount_amount;
+    expect(Math.abs(invoice.total - expectedTotal)).toBeLessThanOrEqual(ONE_CENT);
   });
 
   // Business rule found while testing with random products: a cart of eco-friendly products only gets 5% off.
@@ -29,8 +29,9 @@ test.describe('Orders API', () => {
 
     const subtotal = product.price * 2;
     expect(invoice.eco_discount_percentage).toBe(5);
-    expect(invoice.eco_discount_amount).toBeCloseTo(subtotal * 0.05, 2);
-    expect(invoice.total).toBeCloseTo(subtotal - invoice.eco_discount_amount, 2);
+    // The amount is rounded to cents, so allow up to half a cent (e.g. 5% of 179.10 = 8.955).
+    expect(Math.abs(invoice.eco_discount_amount - subtotal * 0.05)).toBeLessThanOrEqual(0.005 + 1e-9);
+    expect(Math.abs(invoice.total - (subtotal - invoice.eco_discount_amount))).toBeLessThanOrEqual(ONE_CENT);
   });
 
   test('a cart without eco-friendly products gets no eco discount', async ({ api, customer }) => {

@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { uniqueId } from '../../src/data/factories';
-import { money } from '../../src/utils/money';
+import { money, ONE_CENT } from '../../src/utils/money';
 import { AdminOrdersPage } from '../../src/pages/AdminOrdersPage';
 import { CheckoutPage } from '../../src/pages/CheckoutPage';
 import { FavoritesPage } from '../../src/pages/FavoritesPage';
@@ -134,7 +134,10 @@ Then('the cart total equals the sum of the line totals minus the eco discount', 
   const sum = lineTotals.reduce((a, b) => a + b, 0);
   // Business rule: a cart with only eco-friendly products gets 5% off (not shown as a separate line, see BUG-003).
   const expected = state.productIsEcoFriendly ? sum * 0.95 : sum;
-  await expect(checkout.cartTotal).toHaveText(`$${expected.toFixed(2)}`);
+  // Within a cent, because the shop's rounding of the discount is not ours (BUG-005).
+  await expect(async () => {
+    expect(Math.abs(money(await checkout.cartTotal.innerText()) - expected)).toBeLessThanOrEqual(ONE_CENT);
+  }).toPass();
 });
 
 Then('the cart badge shows {int} items', async ({ page }, count: number) => {

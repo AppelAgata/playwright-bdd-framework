@@ -71,6 +71,8 @@ src/
   config/env.ts           URLs and credentials (overridable via .env)
   fixtures.ts             shared fixtures: api, customer, adminApi, customerPage, adminPage
 scripts/test-summary.mjs  flaky/failed test summary for the CI job page
+scripts/start-toolshop.sh starts and seeds the Toolshop in CI
+ci/                       Docker Compose file and nginx config for that Toolshop
 docs/                     bugs and accessibility findings
 ```
 
@@ -93,6 +95,8 @@ Defaults point at the public demo. To use another environment, copy `.env.exampl
 
 ## CI
 
+The public demo answers requests from GitHub-hosted runners with **403** (bot protection), so CI does not use it. Each job starts its own copy of the Toolshop from the images its authors publish ([ci/toolshop.compose.yml](ci/toolshop.compose.yml), [scripts/start-toolshop.sh](scripts/start-toolshop.sh)), seeds a fresh database and runs the tests against `localhost`. Locally the tests run against the public demo by default.
+
 - **`tests`** runs on every push and PR and nightly: 2 shards, merged HTML + JSON report, a job summary listing flaky and failed tests, and on `main` the report is published to GitHub Pages (enable *Settings → Pages → Source: GitHub Actions*).
 - **`Update visual baselines`** is started by hand after an intended UI change. It renders the screenshots on Linux and commits them. Until baselines exist, visual tests are skipped instead of failing; locally on Windows/macOS they are skipped too, as fonts render differently there.
 
@@ -103,4 +107,5 @@ Defaults point at the public demo. To use another environment, copy `.env.exampl
 - **No fixed products.** Stock on the demo runs out, so carts get a random in-stock product. This also surfaced two business rules (eco discount, one Thor Hammer per cart) and BUG-003.
 - **Wait for state, not for time.** No `waitForTimeout`; Page Objects wait for the API response or UI state that matters. Two real races were found this way (BUG-002, and an admin search that was overwritten by a late initial list).
 - **Retry the network, not the test.** The API client retries dropped connections and 429/5xx; CI allows one test retry, and every retried test is listed as flaky in the job summary.
+- **Own environment in CI.** A fresh database per job means no locked accounts, no sold-out products and no other people's data; the same suite still runs against the shared demo locally.
 - **Polite load.** Few workers; cross-browser runs only the smoke scenarios.

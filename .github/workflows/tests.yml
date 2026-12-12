@@ -5,8 +5,14 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    - cron: '0 5 * * *' # nightly run against the live demo
+    - cron: '0 5 * * *' # nightly run
   workflow_dispatch:
+
+# The public demo blocks GitHub-hosted runners, so every job starts its own
+# copy of the Toolshop (see ci/toolshop.compose.yml) and tests run against it.
+env:
+  BASE_URL: http://localhost:4200
+  API_URL: http://localhost:8091
 
 concurrency:
   group: tests-${{ github.ref }}
@@ -27,11 +33,16 @@ jobs:
         with:
           node-version: lts/*
           cache: npm
+      - name: Start the Toolshop
+        run: bash scripts/start-toolshop.sh
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run typecheck
       - run: npx bddgen
       - run: npx playwright test --shard=${{ matrix.shard }}
+      - name: Toolshop logs
+        if: failure()
+        run: docker compose -f ci/toolshop.compose.yml logs --tail 200
       - name: Upload blob report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7

@@ -1,0 +1,46 @@
+# Practice Software Testing (Toolshop), sprint 5, run from the images the
+# authors publish on Docker Hub. CI starts this instead of using the public demo,
+# which blocks traffic from GitHub-hosted runners.
+#
+# UI:  http://localhost:4200
+# API: http://localhost:8091
+name: toolshop
+
+x-api-env: &api-env
+  DB_HOST: mariadb
+  DB_PORT: "3306"
+  DISABLE_LOGGING: "true"
+
+services:
+  mariadb:
+    image: yobasystems/alpine-mariadb:10.6.11
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_USER: user
+      MYSQL_PASSWORD: root
+      MYSQL_DATABASE: toolshop
+
+  laravel-api:
+    image: testsmith/practice-software-testing-sprint5-api:2.5
+    environment: *api-env
+    depends_on: [mariadb]
+
+  # The published "web" image does not run on x86 runners (exec format error),
+  # so plain nginx with an equivalent config is used.
+  web:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "8091:80"
+    depends_on: [laravel-api]
+
+  angular-ui:
+    image: testsmith/practice-software-testing-sprint5-ui:2.5
+    command: bash -c "ng serve --host 0.0.0.0 --port 4200"
+    ports:
+      - "4200:4200"
+
+  # Messages and registrations send e-mail; this catches it.
+  mailcatcher:
+    image: dockage/mailcatcher:0.9.0
