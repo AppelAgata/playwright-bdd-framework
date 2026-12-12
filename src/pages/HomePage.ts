@@ -19,7 +19,7 @@ export class HomePage {
     this.productNames = page.getByTestId('product-name');
     this.productPrices = page.getByTestId('product-price');
     this.noResults = page.getByTestId('no-results');
-    this.filtersToggle = page.locator('button').and(page.getByTestId('filters'));
+    this.filtersToggle = page.getByRole('button', { name: 'Filters', exact: true });
   }
 
   async goto() {
