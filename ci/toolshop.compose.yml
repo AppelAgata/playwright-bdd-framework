@@ -25,8 +25,12 @@ services:
     environment: *api-env
     depends_on: [mariadb]
 
+  # The published "web" image does not run on x86 runners (exec format error),
+  # so plain nginx with an equivalent config is used.
   web:
-    image: testsmith/practice-software-testing-web:latest
+    image: nginx:1.27-alpine
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
     ports:
       - "8091:80"
     depends_on: [laravel-api]
