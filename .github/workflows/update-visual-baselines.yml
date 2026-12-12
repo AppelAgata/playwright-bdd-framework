@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+env:
+  BASE_URL: http://localhost:4200
+  API_URL: http://localhost:8091
+
 jobs:
   update:
     runs-on: ubuntu-latest
@@ -18,6 +22,8 @@ jobs:
         with:
           node-version: lts/*
           cache: npm
+      - name: Start the Toolshop
+        run: bash scripts/start-toolshop.sh
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test tests/e2e/visual.spec.ts --project=e2e --update-snapshots=all
