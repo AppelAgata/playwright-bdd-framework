@@ -29,7 +29,8 @@ test.describe('Orders API', () => {
 
     const subtotal = product.price * 2;
     expect(invoice.eco_discount_percentage).toBe(5);
-    expect(invoice.eco_discount_amount).toBeCloseTo(subtotal * 0.05, 2);
+    // The amount is rounded to cents, so allow up to half a cent (e.g. 5% of 179.10 = 8.955).
+    expect(Math.abs(invoice.eco_discount_amount - subtotal * 0.05)).toBeLessThanOrEqual(0.005 + 1e-9);
     expect(invoice.total).toBeCloseTo(subtotal - invoice.eco_discount_amount, 2);
   });
 
