@@ -67,6 +67,24 @@ The API invoice does report it (`eco_discount_percentage: 5`, `eco_discount_amou
 **Actual:** the filters render, the product area stays empty, no message is shown. A visitor can't tell
 an outage from an empty shop.
 
+## BUG-005 — Invoice total is a cent off subtotal minus eco discount
+
+| | |
+|---|---|
+| Severity | Low (one cent, but the invoice does not add up) |
+| Area | API — orders (`POST /invoices`) |
+| Covered by | `tests/api/orders.spec.ts` (totals accepted within one cent, see `ONE_CENT` in `src/utils/money.ts`) |
+
+Found in CI as a flaky test: it failed only for some random products.
+
+**Steps**
+1. As a customer, put 2 × Super-thin Protection Gloves ($38.45, eco-friendly) in a cart.
+2. Place the order and read the invoice.
+
+**Expected:** `total` = `subtotal` − `eco_discount_amount` = 76.90 − 3.85 = **73.05**.
+**Actual:** `total` is **73.06**. The discount (3.845) and the total (73.055) are each rounded on their own,
+so whenever 5% of the subtotal ends in half a cent the invoice lines disagree by one cent.
+
 ## Observation — empty cart shows no message
 
 Opening `/checkout` with an empty cart shows only the step indicator (Cart → Sign in → Billing Address → Payment),
